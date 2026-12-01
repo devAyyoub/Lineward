@@ -36,6 +36,7 @@ And it adds the dimension that matters now: AI agents act with credentials, and 
 | M2 | Aggregation, correlation and reconciliation, including orphan account and drift detection | 1 | In progress: a target system's permissions and accounts are read and stored, every account a system does not call a machine is correlated to an identity by employee number or email, and reconciliation reports orphan accounts, dormant accounts and both directions of drift as findings that last as long as the condition does; the finding that nobody answers for a non-human identity, and resumable reads, are planned |
 | M3 | Connectors and provisioning: Keycloak, LDAP, Okta, SCIM 2.0, plus a deliberately unreliable app to prove resilience | 1 reading, 2 writing | In progress: the Keycloak, OpenLDAP and Okta connectors read accounts and permissions from a real system of each, the first two from a container this repository starts and the third from an organization whose credential is somebody's; SCIM is interface-only, and nothing writes yet |
 | M4 | Access model: entitlements, business roles, access lineage, basic role mining | 1 birthright, 3 the rest | In progress: rule based access is computed and recalculated on a lifecycle move, and a target system can register the permissions it publishes into the catalogue; everything else is planned |
+| API | Read only HTTP API over the governance state, with authentication delegated to Keycloak | 1 | In progress: findings, accounts, identities and the application catalogue are served under `/api/v1`, paged by cursor; nothing writes through it, and the console that will consume it is planned |
 | M5 | Access requests and configurable approval workflows | 3 | Planned |
 | M6 | Segregation of duties, preventive and detective, with exceptions and a conflict simulator | 3 | Planned |
 | M7 | Access certification campaigns, including rubber stamping detection | 4 | Planned |
@@ -168,10 +169,12 @@ curl 'localhost:8090/api/v1/employees?changedSince=2026-10-15T23:00:00Z'
 ```
 
 To have the platform read that population into its own tables, start it with the
-ingestion flag. It is off by default and there is no endpoint for it on purpose:
-the platform has no authentication layer yet, and an unauthenticated endpoint
-that writes identity data is a worse thing to add than a flag. The scheduled run
-and the API arrive with the tasks that need them.
+ingestion flag. It is off by default and there is still no endpoint for it on
+purpose. The API below authenticates its callers, but it only reads: deciding
+who may set five thousand identities in motion is an authorization question the
+platform does not answer yet, and a flag is a smaller thing to own than an
+endpoint that writes identity data to whoever holds a token. The scheduled run
+arrives with the task that needs it.
 
 ```bash
 LINEWARD_INGEST_ON_STARTUP=true ./mvnw -pl backend spring-boot:run
@@ -244,6 +247,61 @@ second pass moves each row's heartbeat and leaves the date it was first seen
 alone, which is the column that answers how long this has been wrong. The three
 startup flags can be set together, and they run in the order of the chain.
 
+What those runs produced is read over HTTP, and the API authenticates every
+caller against the realm Docker Compose already starts. Lineward is not an
+identity provider: it issues no token and holds no user store, it validates the
+one a caller brings.
+
+```bash
+# A token for the client the realm issues one to. Nothing else in the realm
+# gets a token this API will accept, the aggregator's credential included.
+TOKEN=$(curl -s -X POST \
+  'http://localhost:8081/realms/lineward/protocol/openid-connect/token' \
+  -d 'grant_type=client_credentials&client_id=lineward-console&client_secret=console_local' \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin)["access_token"])')
+
+curl -H "Authorization: Bearer $TOKEN" 'localhost:8080/api/v1/findings?type=ORPHAN_ACCOUNT'
+curl -H "Authorization: Bearer $TOKEN" 'localhost:8080/api/v1/accounts?correlated=false'
+curl -H "Authorization: Bearer $TOKEN" 'localhost:8080/api/v1/identities?status=TERMINATED'
+curl -H "Authorization: Bearer $TOKEN" 'localhost:8080/api/v1/applications'
+```
+
+A list comes back as a page and a cursor, and the cursor is the id of its last
+item rather than a page number. Every table this API serves is written by
+aggregation runs while somebody is reading it, and an offset into a list that is
+growing skips rows and repeats rows without saying so. The end of a read is the
+absent cursor and never an empty page.
+
+```json
+{
+  "items": [
+    {
+      "id": "01a231c5-56e4-7dc5-8925-37589a7d11dc",
+      "type": "ORPHAN_ACCOUNT",
+      "state": "OPEN",
+      "accountId": "01a231c5-5457-79b0-849d-a7aa4003dba8",
+      "identityId": null,
+      "entitlementId": null,
+      "firstDetectedAt": "2026-12-01T13:22:26.141007Z",
+      "lastSeenAt": "2026-12-01T13:22:26.141007Z",
+      "resolvedAt": null,
+      "resolutionNote": null
+    }
+  ],
+  "next": "01a231c5-56e5-7a80-a6a5-2592f6964c65"
+}
+```
+
+Three separate things have to be true before any of that is served, and they
+fail differently on purpose. A token this realm did not sign, or one that has
+expired, is a 401. A valid token addressed to another application behind the
+same realm is also a 401, and that is the check worth naming: without it, the
+credential of any other client in the organization reads every account Lineward
+governs. A valid token addressed here but without the read scope is a 403,
+because the platform knows who is calling and the answer is "not you" rather
+than "who are you". Every path that is not named is refused rather than
+permitted, so an endpoint added next month is closed until a line opens it.
+
 Credentials come from the environment. The values in `application.yaml` are the
 local docker-compose ones and exist as a default, not as a secret, and the
 connector configuration prints `<redacted>` for every one of them so a
@@ -288,7 +346,7 @@ test scope for the same reason, where nothing the platform ships can reach it.
 
 PostgreSQL is published on port 5434, Keycloak on 8081 and OpenLDAP on 1389, because 5432, 8080 and 389 are commonly taken or privileged. All three are bound to localhost only. Override any of it with the variables documented in [`infra/.env.example`](infra/.env.example).
 
-Keycloak comes up with the `lineward` realm already imported from [`infra/keycloak/import/lineward-realm.json`](infra/keycloak/import/lineward-realm.json). That file is what the connector reads, and two things in it are load bearing. It declares the user profile attributes correlation matches on, because Keycloak silently discards any attribute the realm does not declare and discards it when the account is written, so a realm configured afterwards does not recover them. And it defines the client the connector authenticates as, holding `view-users` and `view-clients` and nothing else, so the credential Lineward stores for this system can list accounts, groups and clients and cannot create, change or delete one. The second role is what reaches the service accounts of clients, which the user list does not return, and it is the narrowest role that does: there is no read permission in Keycloak for a client's service account alone. The client secret is not in the file: the file names an environment variable, which a realm import substitutes. Note that an import is `IGNORE_EXISTING`, so changing the realm file after the first start does nothing until the realm is deleted.
+Keycloak comes up with the `lineward` realm already imported from [`infra/keycloak/import/lineward-realm.json`](infra/keycloak/import/lineward-realm.json). That file is what the connector reads, and two things in it are load bearing. It declares the user profile attributes correlation matches on, because Keycloak silently discards any attribute the realm does not declare and discards it when the account is written, so a realm configured afterwards does not recover them. And it defines two clients, which are deliberately two and not one. The first is what the connector authenticates as, holding `view-users` and `view-clients` and nothing else, so the credential Lineward stores for this system can list accounts, groups and clients and cannot create, change or delete one. The second is what calls Lineward's own API: it holds no role in the realm at all, and it is the only client granted the `lineward:read` scope, whose audience mapper is what addresses a token to the platform. Neither credential can do the other's job, which is the point: the token that reads the realm is refused by Lineward, and the token Lineward accepts opens nothing in the realm. The second role is what reaches the service accounts of clients, which the user list does not return, and it is the narrowest role that does: there is no read permission in Keycloak for a client's service account alone. The client secret is not in the file: the file names an environment variable, which a realm import substitutes. Note that an import is `IGNORE_EXISTING`, so changing the realm file after the first start does nothing until the realm is deleted.
 
 OpenLDAP comes up with the tree in [`infra/ldap/import`](infra/ldap/import) already loaded, and with the access rules in [`infra/ldap/init`](infra/ldap/init) applied. Both are part of what this repository delivers rather than scaffolding for a test, and the second one matters more than it looks. The database this image creates declares no access rules of its own, and `slapd`'s fallback when a database declares none is to let everybody read everything: measured on 2.6.10, an anonymous client with no credential at all was served the `userPassword` of every account in the tree. The rules say that nobody reads a password hash, that the account Lineward aggregates with reads the tree and nothing else, and that everybody else gets nothing. The tree itself carries no password anywhere; the reader's password reaches the directory from an environment variable. The group names in it are character for character the ones the catalogue migration already seeded, so that comparing what the directory has against what the platform expects does not report every permission as a difference.
 
@@ -306,7 +364,9 @@ An identity governance platform concentrates the answer to "who has access to wh
 
 That second one generalises past this project: **declaring dependency versions centrally is good practice, and it leaves naive tooling with nothing to read.** A correct engineering decision can silently disable a security tool, with no error and a clean report. So the number to read off a security tool is not its verdict, it is how many things it says it checked.
 
-What runs today: dependency scanning that fails the build on every dependency the build actually resolves, continuous monitoring of the resolved tree, secret scanning with push protection, tenant isolation tested against a real PostgreSQL including deliberate negative tests, and module boundaries verified in code by architecture tests. Across the database those same boundaries are reviewed discipline rather than an enforced rule, which [ADR-001](docs/adr/0001-modular-monolith.md) states and which the referential integrity test of phase 1 is meant to close. What else is deliberately absent is listed in ADR-014, because a control described as present and only half built is worse than one that is missing.
+**The API delegates authentication and keeps authorization.** Lineward validates a token Keycloak signed and checks three independent things: that the realm signed it and it has not expired, that it was addressed to this platform and not merely to the organization, and that it carries the read scope. Each refusal has a test that was watched failing with the corresponding check deleted, which is the only way to know a check is doing anything.
+
+What runs today: an API no caller reaches without a token the realm issued for it, dependency scanning that fails the build on every dependency the build actually resolves, continuous monitoring of the resolved tree, secret scanning with push protection, tenant isolation tested against a real PostgreSQL including deliberate negative tests, and module boundaries verified in code by architecture tests. Across the database those same boundaries are reviewed discipline rather than an enforced rule, which [ADR-001](docs/adr/0001-modular-monolith.md) states and which the referential integrity test of phase 1 is meant to close. What else is deliberately absent is listed in ADR-014, because a control described as present and only half built is worse than one that is missing.
 
 ---
 
