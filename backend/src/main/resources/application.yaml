@@ -41,6 +41,27 @@ spring:
       app_role: ${LINEWARD_APP_USER:lineward_app}
 
 lineward:
+  # Who is allowed to call the query API, which is a question Lineward asks
+  # Keycloak and never answers itself (section 2.3). Nothing here is a secret:
+  # a resource server needs no credential, because it only ever verifies a
+  # signature with a public key it fetches from the issuer.
+  api:
+    security:
+      # The realm that signs the tokens this API accepts. Reading it is how the
+      # signing keys are found, so a key rotation in Keycloak needs no change
+      # here and no restart.
+      issuer-uri: ${LINEWARD_API_ISSUER_URI:http://localhost:8081/realms/lineward}
+      # Who the token has to be addressed to. The realm mints tokens for every
+      # application behind it, so this is what stops one of those tokens being
+      # replayed here. It is emitted by the lineward:read client scope of
+      # infra/keycloak/import/lineward-realm.json, and the two names have to
+      # agree or every call is refused.
+      audience: ${LINEWARD_API_AUDIENCE:lineward-api}
+      # The scope a token has to carry to read. The same realm file grants it to
+      # one client and to no other, which is what keeps the aggregator's
+      # credential from reading Lineward back.
+      read-scope: ${LINEWARD_API_READ_SCOPE:lineward:read}
+
   tenant:
     # Must match the organization inserted by
     # V002__installation_organization_and_hr_source.sql. Configuration and not a
