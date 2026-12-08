@@ -13,11 +13,14 @@ The mark is mass, not line. It has no strokes, no outlines and no rounded corner
 | File | When it is used |
 |---|---|
 | `lineward-mark.svg` | General use from 24 px up: headers, README, compositions with the name. |
+| `lineward-mark-reversed.svg` | The same mark in `ink` for the dark theme, for a surface this file cannot style: the repository README, where the reader's theme is not ours to query. It is the only legitimate second ink. |
 | `lineward-mark-simple.svg` | Below 24 px. It closes the slot, which at that size no longer fits and turns to mud. |
 | `lineward-tile.svg` | The repository avatar and anywhere that demands a square surface. A solid pill with the keyhole cut out. |
 | `favicon.svg` | The browser tab. It is the simplified version, and it switches to light ink in a dark theme on its own. |
 
 All of them carry the colour written into the file. To use them inline inside a component, replace the `fill` with `currentColor` and drive the colour from CSS.
+
+In the repository README the two inks are chosen with a `<picture>` element and a `prefers-color-scheme` source, which is the mechanism GitHub supports. The self switching trick the favicon uses, a `<style>` block inside the file, is not an option there: GitHub strips it, so a single near black mark would simply vanish against the dark theme.
 
 ## Colour
 

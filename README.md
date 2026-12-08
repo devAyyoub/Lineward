@@ -1,3 +1,8 @@
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lineward-mark-reversed.svg">
+  <img src="docs/brand/lineward-mark.svg" alt="Lineward" width="44" height="44">
+</picture>
+
 # Lineward
 
 [![Build](https://github.com/devAyyoub/Lineward/actions/workflows/build.yml/badge.svg)](https://github.com/devAyyoub/Lineward/actions/workflows/build.yml)
