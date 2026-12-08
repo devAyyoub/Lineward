@@ -1,9 +1,7 @@
 <picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lineward-mark-reversed.svg">
-  <img src="docs/brand/lineward-mark.svg" alt="Lineward" width="44" height="44">
+  <source media="(prefers-color-scheme: dark)" srcset="docs/brand/lineward-logo-reversed.svg">
+  <img src="docs/brand/lineward-logo.svg" alt="Lineward" width="208" height="54">
 </picture>
-
-# Lineward
 
 [![Build](https://github.com/devAyyoub/Lineward/actions/workflows/build.yml/badge.svg)](https://github.com/devAyyoub/Lineward/actions/workflows/build.yml)
 [![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)](LICENSE)
