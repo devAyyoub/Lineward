@@ -15,6 +15,7 @@
  */
 package com.lineward.connector.config;
 
+import java.util.List;
 import java.util.Map;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 
@@ -88,7 +89,25 @@ record ConnectorProperties(Map<String, Target> targets) {
      * from a process listing on some systems, land in crash dumps, and get
      * inherited by every child process. The file is read once at startup.
      */
-    record Okta(String orgUrl, String clientId, String keyId, String privateKeyFile) {}
+    record Okta(
+            String orgUrl, String clientId, String keyId, String privateKeyFile, List<String> excludedLogins) {
+
+        /**
+         * @param excludedLogins accounts the organization holds that Lineward
+         *     must not read, matched on the login and ignoring case. Empty
+         *     unless configured.
+         *     <p>This is settings and never code, and the distinction is the
+         *     point rather than a convention: the organization in use since
+         *     2026-12-14 belongs to the author's employer and holds a few real
+         *     colleagues' accounts, so the logins are real people's corporate
+         *     addresses. Written into a source file they would be committed to
+         *     a public repository. Named here, they stay in a deployment's own
+         *     configuration, where they belong.
+         */
+        Okta {
+            excludedLogins = excludedLogins == null ? List.of() : List.copyOf(excludedLogins);
+        }
+    }
 
     /** @see com.lineward.connector.ldap.LdapConnector */
     record Ldap(

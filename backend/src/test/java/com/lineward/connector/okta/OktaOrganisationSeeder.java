@@ -72,6 +72,9 @@ final class OktaOrganisationSeeder {
             List<String> accountsCreated,
             List<String> accountsAlreadyThere,
             List<String> membershipsAdded,
+            List<String> applicationsCreated,
+            List<String> applicationsAlreadyThere,
+            List<String> assignmentsAdded,
             List<String> refusals) {
 
         boolean clean() {
@@ -148,7 +151,56 @@ final class OktaOrganisationSeeder {
             }
         }
 
-        return new Report(groupsCreated, groupsThere, accountsCreated, accountsThere, memberships, refusals);
+        // Applications last, because an assignment needs both the application
+        // and the account, and a run interrupted earlier then leaves an
+        // organization that is short of grants rather than one holding grants
+        // for accounts that are not there.
+        List<String> appsCreated = new ArrayList<>();
+        List<String> appsThere = new ArrayList<>();
+        List<String> assignments = new ArrayList<>();
+
+        Map<String, String> appIds = existingApps();
+        for (OktaDemoSlice.SeedApplication application : OktaDemoSlice.applications()) {
+            String appId = appIds.get(application.label());
+            if (appId == null) {
+                Answer created = api.createApp(bodyFor(application));
+                if (!created.ok()) {
+                    refusals.add("application " + application.label() + ": " + created.describe());
+                    continue;
+                }
+                appId = JSON.readTree(created.body()).path("id").asString(null);
+                appIds.put(application.label(), appId);
+                appsCreated.add(application.label());
+            } else {
+                appsThere.add(application.label());
+            }
+
+            for (String login : application.assignedLogins()) {
+                String userId = userIds.get(login);
+                if (userId == null) {
+                    refusals.add("assignment " + login + " to " + application.label() + ": the account is not there");
+                    continue;
+                }
+                Answer assigned = api.assignToApp(appId, "{\"id\":\"" + userId + "\",\"scope\":\"USER\"}");
+                if (assigned.ok()) {
+                    assignments.add(login + " -> " + application.label());
+                } else {
+                    refusals.add(
+                            "assignment " + login + " to " + application.label() + ": " + assigned.describe());
+                }
+            }
+        }
+
+        return new Report(
+                groupsCreated,
+                groupsThere,
+                accountsCreated,
+                accountsThere,
+                memberships,
+                appsCreated,
+                appsThere,
+                assignments,
+                refusals);
     }
 
     /**
@@ -176,6 +228,17 @@ final class OktaOrganisationSeeder {
     /** Logins to identifiers, for every user in the organization. */
     Map<String, String> existingUsers() {
         return index(api.users(PAGE, null), "users", user -> user.path("profile").path("login").asString(""));
+    }
+
+    /**
+     * Application labels to identifiers.
+     *
+     * <p>Indexed on the label and not the name, because Okta's {@code name} is
+     * the integration's type and every bookmark application shares it, while
+     * the label is what distinguishes one from another.
+     */
+    Map<String, String> existingApps() {
+        return index(api.apps(PAGE, null), "applications", app -> app.path("label").asString(""));
     }
 
     /** Group names to identifiers. */
@@ -224,6 +287,17 @@ final class OktaOrganisationSeeder {
         Map<String, Object> body = new LinkedHashMap<>();
         body.put("profile", profile);
         body.put("credentials", Map.of("password", Map.of("value", password())));
+        return JSON.writeValueAsString(body);
+    }
+
+    private static String bodyFor(OktaDemoSlice.SeedApplication application) {
+        Map<String, Object> settings =
+                Map.of("app", Map.of("requestIntegration", false, "url", application.url()));
+        Map<String, Object> body = new LinkedHashMap<>();
+        body.put("name", "bookmark");
+        body.put("label", application.label());
+        body.put("signOnMode", "BOOKMARK");
+        body.put("settings", settings);
         return JSON.writeValueAsString(body);
     }
 

@@ -25,7 +25,11 @@ import com.lineward.connector.ReadCursor;
 import com.lineward.connector.TargetSystemConnector;
 import java.time.Clock;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.stream.Collectors;
 import tools.jackson.databind.JsonNode;
 
 /**
@@ -64,14 +68,34 @@ import tools.jackson.databind.JsonNode;
  * appear in its own account list. That is the mirror image of Keycloak, where a
  * client's service account is reachable as a user, and it means the machine
  * accounts of an Okta organization are not covered by this card.
+ *
+ * <p><b>And what it refuses to see.</b> Since 2026-12-14 the demonstration
+ * organization is one the author's employer owns, and it holds a few real
+ * people's accounts beside the seeded ones. Those must never enter Lineward,
+ * because a real colleague's name and address would then travel into findings,
+ * screenshots, fixtures and eventually a public repository. The names are
+ * configuration and never code, for the same reason. The filter sits in
+ * {@link #readAccounts}, which is the single door every account comes through,
+ * and not in a report or a later stage that someone could add a path around.
  */
 public class OktaConnector implements TargetSystemConnector {
 
     private final OktaAdminApi api;
     private final OktaDocuments documents = new OktaDocuments();
 
+    /** Lowercased, because a login that differs only in case is the same account. */
+    private final Set<String> excludedLogins;
+
     public OktaConnector(OktaCredentials credentials) {
+        this(credentials, Set.of());
+    }
+
+    public OktaConnector(OktaCredentials credentials, Collection<String> excludedLogins) {
         this.api = new OktaAdminApi(credentials, Clock.systemUTC());
+        this.excludedLogins = excludedLogins.stream()
+                .filter(login -> login != null && !login.isBlank())
+                .map(login -> login.strip().toLowerCase(Locale.ROOT))
+                .collect(Collectors.toUnmodifiableSet());
     }
 
     @Override
@@ -102,10 +126,16 @@ public class OktaConnector implements TargetSystemConnector {
     public ConnectorPage<DiscoveredAccount> readAccounts(ReadCursor resumeFrom, int size) {
         OktaAdminApi.Page page = api.users(size, after(resumeFrom));
         List<JsonNode> users = documents.list(page.body());
+        // Judged on what Okta returned and not on what survives the exclusion
+        // below, or excluding the only account on a page would read as the
+        // blind directory this check exists to catch.
         refuseIfBlind(users.isEmpty(), resumeFrom == null);
 
         List<DiscoveredAccount> accounts = new ArrayList<>();
         for (JsonNode user : users) {
+            if (isExcluded(user)) {
+                continue;
+            }
             String id = documents.id(user);
             List<String> held = new ArrayList<>(documents.groupValues(api.groupsOfUser(id)));
             held.addAll(documents.applicationValues(api.appLinksOfUser(id)));
@@ -161,6 +191,30 @@ public class OktaConnector implements TargetSystemConnector {
      * It costs two calls, and only on the read that would otherwise report
      * nothing.
      */
+    /**
+     * Whether this account is one the organization holds but Lineward must not
+     * read.
+     *
+     * <p>A user whose login cannot be read at all is excluded. That is the
+     * conservative direction on purpose: the cost of dropping an account that
+     * should have been governed is a missing row, and the cost of admitting one
+     * that should not have been is a real person's data inside the platform.
+     */
+    private boolean isExcluded(JsonNode user) {
+        return excludes(user.path("profile").path("login").asString(null));
+    }
+
+    /**
+     * Package private so that the rule can be proved without an organization:
+     * a control whose only test needs a live tenant is a control nobody runs.
+     */
+    boolean excludes(String login) {
+        if (excludedLogins.isEmpty()) {
+            return false;
+        }
+        return login == null || excludedLogins.contains(login.strip().toLowerCase(Locale.ROOT));
+    }
+
     private void refuseIfBlind(boolean nothingCameBack, boolean firstPage) {
         if (nothingCameBack && firstPage) {
             api.verifyReadable();

@@ -164,6 +164,18 @@ final class OktaWriteApi {
                 "a group membership");
     }
 
+    /**
+     * Registers an application.
+     *
+     * <p>Bookmark applications, the cheapest thing Okta will register: nothing
+     * here ever signs into one, and what the demonstration needs is for an
+     * application to exist and be assignable, so that the catalogue has the
+     * half of Okta's access that groups do not describe.
+     */
+    Answer createApp(String body) {
+        return send("POST", credentials.apiUrl("/api/v1/apps"), body, "an application");
+    }
+
     /** Assigns a user to an application, which in Okta is a grant of its own and not a consequence of a group. */
     Answer assignToApp(String appId, String body) {
         return send("POST", credentials.apiUrl("/api/v1/apps/" + encode(appId) + "/users"), body, "an application assignment");

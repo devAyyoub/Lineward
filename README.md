@@ -331,14 +331,24 @@ one of them looks like a failure.
 
 That organization is populated, and the split is the point. The other three
 systems hold the whole simulated company, because they are containers this
-repository starts and a row costs nothing; Okta's free plan allows ten active
-users, so mirroring five thousand people was never available. Rather than work
-around the ceiling, the volume stays where it is free and Okta holds a chosen
-slice of seven accounts, one for each thing there is to find: accounts that
-match their person cleanly, an account nobody has ever signed in with, two
-accounts whose owners human resources says have left, and one with no employee
-number at all, which is the account no rule can find an owner for. The people
-are not invented for it. They are grown from the seed the HR simulator uses, so
+repository starts and a row costs nothing; Okta holds a chosen slice of ten
+accounts and three applications, one for each thing there is to find: accounts
+that match their person cleanly, an account nobody has ever signed in with,
+accounts whose owners human resources says have left, and accounts with no
+employee number at all, which are the ones no rule can find an owner for. Ten
+accounts that demonstrate a finding are worth more than five thousand that
+demonstrate the same one, because a reader who has to hold five thousand in
+their head to find the three that matter has been shown nothing. That argument
+used to be unnecessary, since the organization was capped at ten active users
+and the slice was the only shape that fit; the organization in use now has no
+such cap, so the size is a budget the code states and a test pins it to.
+Each finding appears more than once on purpose, because one that appears once
+reads as a curiosity and the same one three times reads as a pattern. The
+applications are there because in Okta an assignment to an application is a
+grant of its own, so a catalogue of groups alone would miss half of the access,
+and the assignments are chosen so that the account whose owner left and the
+account nobody owns can both reach the payments console. The people are not
+invented for it. They are grown from the seed the HR simulator uses, so
 the person behind an Okta account is the person the platform ingested, which is
 what makes a match mean something. Drift is deliberately not among them: a
 drifted grant is one the target system has and no rule expected, and naming it
@@ -350,6 +360,17 @@ key and its own role, never by the connector: the connector reads and will go
 on only reading, and asking the writing credential for the reading scopes is
 refused, which is checked rather than assumed. The code that writes lives in
 test scope for the same reason, where nothing the platform ships can reach it.
+
+An organization can also hold accounts Lineward must not read at all, which is
+the case when the one available for a demonstration belongs to an employer and
+holds real colleagues beside the seeded people. The connector takes a list of
+logins to leave out, matched ignoring case, and applies it in the one method
+every account passes through rather than in a report something could be added
+around. The list is configuration and never code, because the logins are real
+people's addresses. A blank entry excludes nobody, so that a stray comma cannot
+empty an organization and have reconciliation read that as everybody leaving at
+once; an account whose login cannot be read is excluded rather than admitted,
+because the two mistakes do not cost the same.
 
 PostgreSQL is published on port 5434, Keycloak on 8081 and OpenLDAP on 1389, because 5432, 8080 and 389 are commonly taken or privileged. All three are bound to localhost only. Override any of it with the variables documented in [`infra/.env.example`](infra/.env.example).
 
