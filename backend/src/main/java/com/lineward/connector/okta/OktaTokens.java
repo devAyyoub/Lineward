@@ -17,6 +17,7 @@ package com.lineward.connector.okta;
 
 import com.lineward.connector.ConnectorException;
 import com.lineward.connector.ConnectorType;
+import com.lineward.shared.OutboundHttp;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
@@ -99,7 +100,7 @@ final class OktaTokens {
         this.credentials = credentials;
         this.clock = clock;
         this.proofs = new OktaProofs(credentials, clock);
-        this.http = RestClient.create();
+        this.http = OutboundHttp.restClient(null);
     }
 
     /** A token that is valid now, fetched on first use. */
