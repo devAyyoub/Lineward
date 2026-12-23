@@ -16,22 +16,13 @@ on:
     # A documentation commit cannot break the build, and this repository is
     # mostly documentation for now. Each run pulls the PostgreSQL image for
     # Testcontainers, so skipping docs-only changes saves real minutes.
-    #
-    # Careful if branch protection is ever added: a required check that is
-    # skipped by a path filter leaves a pull request unmergeable, because GitHub
-    # waits forever for a run that will never happen.
     paths-ignore:
       - 'docs/**'
       - '**/*.md'
       - 'LICENSE'
+  # Required checks must run even for documentation-only pull requests.
   pull_request:
-    # Pull requests in both directions: a working branch into develop, and
-    # develop into main.
     branches: [main, develop]
-    paths-ignore:
-      - 'docs/**'
-      - '**/*.md'
-      - 'LICENSE'
 
 # Least privilege, which is principle 3 of section 3.3 applied to the project's
 # own components. The default token can write to the repository; this build only
@@ -39,12 +30,9 @@ on:
 permissions:
   contents: read
 
-# A new push supersedes the previous run on the same branch, and a branch with
-# an open pull request is one branch and not two: head_ref is the source branch
-# of a pull request and ref_name the branch of a push, so both land in the same
-# group and the branch is only ever built once at a time.
+# A push must never cancel the required check on the pull request's merge commit.
 concurrency:
-  group: build-${{ github.head_ref || github.ref_name }}
+  group: build-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:

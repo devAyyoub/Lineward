@@ -11,24 +11,16 @@ name: Dependency scan
 # server, including an authentication bypass. See section 1.6 of the working
 # document.
 on:
-  # Only when something can actually change the dependency tree. Everything
-  # else is covered by the weekly run below.
-  #
-  # Careful if branch protection is ever added: a required check that is skipped
-  # by a path filter leaves a pull request unmergeable, because GitHub waits
-  # forever for a run that will never happen.
+  # Limit push scans to dependency changes. The weekly scan catches new advisories.
   push:
     branches: [main, develop, 'feat/**', 'fix/**', 'docs/**', 'chore/**']
     paths:
       - '**/pom.xml'
       - '.mvn/**'
       - '.github/workflows/dependency-scan.yml'
+  # Required checks must run even for documentation-only pull requests.
   pull_request:
     branches: [main, develop]
-    paths:
-      - '**/pom.xml'
-      - '.mvn/**'
-      - '.github/workflows/dependency-scan.yml'
 
   # The reason this job exists on a schedule and not only on push: a new
   # advisory is published without anybody touching this repository, so the
