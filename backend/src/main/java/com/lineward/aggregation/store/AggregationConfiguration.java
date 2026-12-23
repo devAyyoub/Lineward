@@ -27,6 +27,7 @@ import com.lineward.shared.TenantTransactions;
 import java.time.Clock;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.annotation.Order;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
@@ -113,14 +114,17 @@ class AggregationConfiguration {
      * A development trigger, and nothing more.
      *
      * <p>No HTTP endpoint, for the reason {@code IdentityConfiguration} gives
-     * about its own: the platform has no authentication layer, and an
-     * unauthenticated endpoint that reads every target system with an
-     * administrator's credential is a worse thing to add than a flag somebody
-     * has to set on the command line. The schedule and the API arrive with the
-     * tasks that need them.
+     * about its own. The query API of KAN-16 authenticates its callers, so the
+     * objection is no longer that anybody could reach it: it is that an endpoint
+     * which reads every target system with an administrator's credential is an
+     * action, not a read, and who may take it is an authorization question
+     * Lineward does not answer yet. The schedule arrives with the task that
+     * needs it.
      */
     @Bean
     @ConditionalOnProperty(name = "lineward.aggregation.on-startup", havingValue = "true")
+    /** Second of the three, after the ingestion that gives it people to correlate against. */
+    @Order(2)
     ApplicationRunner initialAggregation(TargetSystemAggregation aggregation) {
         return args -> aggregation.aggregateEverything();
     }

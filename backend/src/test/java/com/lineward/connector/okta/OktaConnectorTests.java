@@ -23,6 +23,7 @@ import com.lineward.connector.ConnectorType;
 import com.lineward.connector.ReadCursor;
 import java.security.KeyPairGenerator;
 import java.security.interfaces.RSAPrivateKey;
+import java.util.List;
 import org.junit.jupiter.api.Test;
 
 /**
@@ -71,6 +72,48 @@ class OktaConnectorTests {
                 .isInstanceOf(ConnectorException.class);
 
         assertThat(System.currentTimeMillis() - started).isLessThan(1_000);
+    }
+
+    @Test
+    void reads_every_account_when_nothing_is_excluded() {
+        // The default has to be that nothing is hidden. A connector that
+        // silently dropped accounts would make the phase comparing expected
+        // against real report them as deleted.
+        assertThat(connector.excludes("anybody@example.com")).isFalse();
+        assertThat(connector.excludes(null)).isFalse();
+    }
+
+    @Test
+    void excludes_a_configured_login_however_it_is_written() {
+        OktaConnector guarded = new OktaConnector(credentials(), List.of("Real.Person@Example.Com"));
+
+        // Okta treats a login as case insensitive, so a rule that did not
+        // would be bypassed by typing the same address differently.
+        assertThat(guarded.excludes("real.person@example.com")).isTrue();
+        assertThat(guarded.excludes("REAL.PERSON@EXAMPLE.COM")).isTrue();
+        assertThat(guarded.excludes("  real.person@example.com  ")).isTrue();
+        assertThat(guarded.excludes("other.person@example.com")).isFalse();
+    }
+
+    @Test
+    void excludes_an_account_whose_login_cannot_be_read() {
+        OktaConnector guarded = new OktaConnector(credentials(), List.of("real.person@example.com"));
+
+        // Conservative on purpose. Dropping an account that should have been
+        // governed costs a missing row; admitting one that should not have
+        // been puts a real person's data inside the platform.
+        assertThat(guarded.excludes(null)).isTrue();
+    }
+
+    @Test
+    void a_blank_entry_in_the_configuration_excludes_nobody() {
+        // The failure this prevents is total: a trailing comma in a settings
+        // file becoming a rule that matches, and an aggregation returning an
+        // empty organization that reconciliation reads as everybody leaving.
+        OktaConnector sloppy = new OktaConnector(credentials(), List.of("", "   "));
+
+        assertThat(sloppy.excludes("anybody@example.com")).isFalse();
+        assertThat(sloppy.excludes("")).isFalse();
     }
 
     private static OktaCredentials credentials() {

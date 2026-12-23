@@ -28,6 +28,7 @@ import com.lineward.shared.TenantTransactions;
 import java.time.Clock;
 import org.springframework.boot.ApplicationRunner;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
+import org.springframework.core.annotation.Order;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.context.annotation.Bean;
@@ -91,14 +92,23 @@ class IdentityConfiguration {
     /**
      * A development trigger, and nothing more.
      *
-     * <p>No HTTP endpoint for this yet, on purpose. The platform has no
-     * authentication layer at all, and an unauthenticated endpoint that writes
-     * identity data is a worse thing to add than a flag somebody has to set on
-     * the command line. The periodic schedule and the API arrive with the tasks
-     * that need them.
+     * <p>No HTTP endpoint for this yet, on purpose, and the reason narrowed in
+     * KAN-16 rather than going away. The platform now authenticates its callers
+     * ({@code ApiSecurityConfiguration}), so the objection is no longer that
+     * anybody could reach it. It is that deciding <em>who</em> may set five
+     * thousand identities in motion is an authorization question Lineward does
+     * not answer yet, and a flag is a smaller thing to own than an endpoint that
+     * writes identity data to whoever holds a token. The periodic schedule
+     * arrives with the task that needs it.
      */
     @Bean
     @ConditionalOnProperty(name = "lineward.identity.hr.ingest-on-startup", havingValue = "true")
+    // First of the three startup triggers. Spring runs ApplicationRunner beans
+    // in no particular order unless they say so, and these three are the stages
+    // of one chain: reading the source, reading the target systems and
+    // comparing the two. Ordering them is what makes the trigger reproducible
+    // instead of reproducible by luck.
+    @Order(1)
     ApplicationRunner initialHrIngestion(IdentityIngestion ingestion) {
         return args -> ingestion.ingestEverything();
     }

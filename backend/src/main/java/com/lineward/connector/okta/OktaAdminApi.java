@@ -17,6 +17,7 @@ package com.lineward.connector.okta;
 
 import com.lineward.connector.ConnectorException;
 import com.lineward.connector.ConnectorType;
+import com.lineward.shared.OutboundHttp;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -64,7 +65,7 @@ final class OktaAdminApi {
     OktaAdminApi(OktaCredentials credentials, Clock clock) {
         this.credentials = credentials;
         this.tokens = new OktaTokens(credentials, clock);
-        this.http = RestClient.create();
+        this.http = OutboundHttp.restClient(null);
     }
 
     /** One page of the organization's users. */

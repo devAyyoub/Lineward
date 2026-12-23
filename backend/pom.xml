@@ -27,6 +27,21 @@
             <groupId>org.springframework.modulith</groupId>
             <artifactId>spring-modulith-starter-core</artifactId>
         </dependency>
+        <!-- The query API of KAN-16 is a resource server and nothing else:
+             Lineward delegates authentication to Keycloak and is not an
+             identity provider (section 2.3), so it never sees a password, never
+             issues a token and holds no user store. It validates the one a
+             caller brings. This starter is what brings the JWT decoder and the
+             filter chain; approved by Ayyoub on 2026-12-01, which rule 6
+             requires for a new dependency. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-oauth2-resource-server</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-security</artifactId>
+        </dependency>
 
         <!-- Versions come from the Spring Boot BOM, verified 2026-10-14 against
              spring-boot-dependencies-4.1.1: Flyway 12.4.0, PostgreSQL driver

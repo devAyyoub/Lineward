@@ -88,33 +88,55 @@ class OktaAggregationLiveTests {
     private static final String APP_PASSWORD = "lineward_app_local";
 
     /**
-     * What the seeded organization holds, counted from it on 2026-11-22.
+     * What the organization holds, measured against it on 2026-12-24.
      *
-     * <p>The slice is seven accounts and the organization's own administrator
-     * makes eight. The catalogue is eight, and the arithmetic is worth writing
-     * down because one of them does not come from where the others do: five
-     * groups, two of which are Okta's built in {@code Everyone} and {@code
-     * Okta Administrators}; the two applications registered in the
-     * organization, which in Okta are entitlements of their own and not a
-     * consequence of a group; and <b>one more that the catalogue endpoint
-     * never returned</b>. {@code GET /api/v1/apps} omits the applications the
-     * credential cannot see, so {@code Okta Workflows} is invisible there and
-     * appears only as an assignment on the administrator's account. It is in
-     * the catalogue because aggregation registers a permission it meets on an
-     * account and had not been told about, the net KAN-11 put in. This is the
-     * second time that path has caught a real omission against this
-     * organization, and it is the reason the count is eight and not seven.
+     * <p>The slice plus one. That one is the author's own account, which is
+     * deliberately not in the exclusion the connector applies: it is the only
+     * account in the organization that has ever signed in, so excluding it
+     * would leave {@link #brings_the_activity_the_other_two_cannot} without a
+     * subject and dormancy with nothing to measure. The organization's other
+     * real accounts are excluded and never reach this count, which is what
+     * makes it a number at all: a tenant somebody else administers can gain an
+     * account any day.
      *
-     * <p>Hardcoded rather than counted at runtime on purpose: an account added
-     * by hand should break this test, because it means the organization is no
-     * longer the fixture the demo describes.
+     * <p>Derived from the slice rather than typed, so that widening the slice
+     * does not also mean remembering this. What is typed is the part the slice
+     * does not decide, and only that.
      */
     private static final int ACCOUNTS_IN_THE_ORGANIZATION = OktaDemoSlice.accounts().size() + 1;
 
-    private static final int ENTITLEMENTS_IN_THE_ORGANIZATION = 8;
+    /**
+     * What Okta puts in the catalogue without being asked: its built in {@code
+     * Everyone} and {@code Okta Administrators} groups, and the applications
+     * the organization came with.
+     *
+     * <p>Counted from the organization on 2026-12-24 and typed rather than
+     * derived, because nothing in this repository decides it. If it moves, the
+     * organization gained or lost something by hand and this test is right to
+     * notice.
+     */
+    private static final int ENTITLEMENTS_OKTA_PUT_THERE_ITSELF = 6;
 
-    /** What walking the catalogue returns: the five groups and the two visible applications. */
-    private static final int ENTITLEMENTS_THE_CATALOGUE_SERVES = 7;
+    /**
+     * What walking the catalogue returns: one group per department in the
+     * slice, the applications the slice registers, and what Okta brought.
+     */
+    private static final int ENTITLEMENTS_THE_CATALOGUE_SERVES = OktaDemoSlice.groups().size()
+            + OktaDemoSlice.applications().size()
+            + ENTITLEMENTS_OKTA_PUT_THERE_ITSELF;
+
+    /**
+     * One more than the catalogue serves, and the difference is the point.
+     *
+     * <p>{@code GET /api/v1/apps} omits the applications the credential cannot
+     * see, so {@code Okta Workflows} is invisible there and appears only as an
+     * assignment on an account. It reaches the catalogue because aggregation
+     * registers a permission it meets on an account and had not been told
+     * about, the net KAN-11 put in. That is the worse sibling of the empty
+     * list with a success code: the empty read can be detected from inside and
+     * a partial one cannot.
+     */
+    private static final int ENTITLEMENTS_IN_THE_ORGANIZATION = ENTITLEMENTS_THE_CATALOGUE_SERVES + 1;
 
     @Container
     static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:18.6")
@@ -286,7 +308,7 @@ class OktaAggregationLiveTests {
 
     private AggregationReport aggregate() {
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        OktaConnector connector = new OktaConnector(readOnlyCredential());
+        OktaConnector connector = new OktaConnector(readOnlyCredential(), excludedLogins());
         return new ApplicationAggregation(
                         new JdbcEntitlementRegistry(jdbc),
                         new AccountWriter(jdbc, JsonMapper.builder().build()),
@@ -304,6 +326,25 @@ class OktaAggregationLiveTests {
     }
 
     /** The platform's own credential, which can read and cannot write. */
+    /**
+     * The accounts this organization holds that must not enter the database.
+     *
+     * <p>This test is the one path that actually writes an Okta organization
+     * into PostgreSQL, so leaving it out of the exclusion would make the
+     * setting decorative: the deployment would honour it and the run that
+     * proves the chain works would not. The same variable the application
+     * reads, so there is one place to maintain and one to get wrong.
+     *
+     * <p>Unset means exclude nobody, which is right for an organization that
+     * holds only seeded accounts.
+     */
+    private static List<String> excludedLogins() {
+        String configured = System.getenv("LINEWARD_OKTA_EXCLUDED_LOGINS");
+        return configured == null || configured.isBlank()
+                ? List.of()
+                : List.of(configured.split(","));
+    }
+
     private static OktaCredentials readOnlyCredential() {
         try {
             return OktaCredentials.fromPem(
