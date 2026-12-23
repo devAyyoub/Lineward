@@ -64,22 +64,9 @@
              pluginManagement below. -->
         <cyclonedx-maven-plugin.version>2.9.3</cyclonedx-maven-plugin.version>
 
-        <!-- ADR-006 records the original dependency scan and these exceptions.
-             Remove each override when Spring Boot manages that version or later. -->
-
-        <!-- Boot 4.1.1 originally managed 3.1.5, which has seven advisories across jackson-core and
-             jackson-databind: two denial of service by quadratic backtracking,
-             unbounded number parsing, a missing scheme allowlist on Path
-             deserialization, and a gap in DefaultBaseTypeLimitingValidator.
-             Fixed in 3.1.6 and 3.1.7; we pinned 3.1.8.
-             This matters more than usual here because Jackson parses every
-             request body the platform and the simulated HR system accept. -->
-        <jackson-bom.version>3.1.8</jackson-bom.version>
-
-        <!-- Boot 4.1.2 manages 11.0.27, affected by GHSA-hjgg-fgrg-v37h.
-             RewriteValve can continue processing after a terminal rule.
-             11.0.29 contains the fix. Keep all embedded modules on the same
-             patched 11.0 release in both the backend and the HR simulator. -->
+        <!-- Boot 4.2.0 still manages 11.0.27, affected by GHSA-hjgg-fgrg-v37h.
+             The RewriteValve fix starts at 11.0.29. Remove this override once
+             Boot manages 11.0.30 or later (ADR-006). -->
         <tomcat.version>11.0.30</tomcat.version>
     </properties>
 
