@@ -89,6 +89,42 @@ class OktaDemoSliceTests {
     }
 
     @Test
+    @DisplayName("no application is assigned to somebody the slice does not seed")
+    void assignments_name_only_seeded_accounts() {
+        List<String> seeded = OktaDemoSlice.accounts().stream().map(SeedAccount::login).toList();
+
+        // The seeder would report this as a refusal and carry on, so without
+        // this test a mistyped login is a grant that quietly never happens and
+        // a demonstration that quietly proves less than it claims.
+        assertThat(OktaDemoSlice.applications())
+                .isNotEmpty()
+                .allSatisfy(application -> assertThat(seeded)
+                        .as("%s is assigned to accounts this slice does not create", application.label())
+                        .containsAll(application.assignedLogins()));
+    }
+
+    @Test
+    @DisplayName("the applications carry the findings and not only the people who are fine")
+    void applications_reach_the_accounts_the_demo_is_about() {
+        List<String> reachingPayments = OktaDemoSlice.applications().stream()
+                .filter(application -> application.label().equals("Payments console"))
+                .flatMap(application -> application.assignedLogins().stream())
+                .toList();
+
+        // The sentence the demonstration exists to be able to say, held here
+        // rather than in a slide: an account whose owner left and an account
+        // nobody owns can both reach payments.
+        assertThat(reachingPayments)
+                .as("the leaver from Internal Audit has to be able to reach payments, or the finding is academic")
+                .contains("svc-payments@lineward.example")
+                .anySatisfy(login -> assertThat(OktaDemoSlice.accounts().stream()
+                                .filter(account -> account.login().equals(login))
+                                .map(SeedAccount::demonstrates)
+                                .findFirst())
+                        .contains(Case.LEAVER_STILL_ENABLED));
+    }
+
+    @Test
     @DisplayName("two runs of the slice produce the same people")
     void is_deterministic() {
         assertThat(OktaDemoSlice.accounts()).isEqualTo(OktaDemoSlice.accounts());

@@ -178,6 +178,72 @@ public final class OktaDemoSlice {
         return List.copyOf(slice);
     }
 
+    /**
+     * One application to register, and who is assigned to it.
+     *
+     * @param assignedLogins the logins that get the assignment, which must be
+     *     accounts {@link #accounts()} seeds
+     */
+    public record SeedApplication(String label, String url, Set<String> assignedLogins) {}
+
+    /**
+     * The applications the organization registers.
+     *
+     * <p><b>This is the half of Okta's access that a catalogue of groups would
+     * miss.</b> Being assigned to an application in Okta is a grant in its own
+     * right and not a consequence of a group, which is why the connector walks
+     * two populations. Until 2026-12-23 the organization had only the
+     * applications Okta put there itself, so that half of the catalogue was
+     * real but had nothing in it worth reading.
+     *
+     * <p><b>The assignments are chosen so that the findings mean something in
+     * business terms, not just in Okta's.</b> The account that left Internal
+     * Audit and the one nobody owns can both reach the payments console: that
+     * is the sentence the demonstration exists to be able to say, and it is
+     * true in the data rather than in a slide. Reporting reaches the
+     * warehouse, which is dull on purpose, because a finding needs something
+     * unremarkable to stand against.
+     *
+     * <p>Bookmark applications, because they are the cheapest thing Okta will
+     * register and nothing here ever signs into them. What is being
+     * demonstrated is who can reach what, and for that an application only has
+     * to exist and be assigned.
+     */
+    public static List<SeedApplication> applications() {
+        return List.of(
+                new SeedApplication(
+                        "Payments console",
+                        "https://payments.lineward.example",
+                        Set.of(
+                                loginOf("E-4935"),
+                                "svc-payments@lineward.example",
+                                loginOf("E-0001"))),
+                new SeedApplication(
+                        "Customer records",
+                        "https://crm.lineward.example",
+                        Set.of(loginOf("E-0002"), loginOf("E-0003"), loginOf("E-3894"))),
+                new SeedApplication(
+                        "Reporting warehouse",
+                        "https://warehouse.lineward.example",
+                        Set.of("svc-reporting@lineward.example", loginOf("E-0004"))));
+    }
+
+    /**
+     * The login of a seeded account, by the employee number the slice names it
+     * with.
+     *
+     * <p>Looked up through {@link #accounts()} rather than written out, so an
+     * assignment can never name somebody the slice does not seed.
+     */
+    private static String loginOf(String employeeNumber) {
+        return accounts().stream()
+                .filter(account -> employeeNumber.equals(account.employeeNumber()))
+                .map(SeedAccount::login)
+                .findFirst()
+                .orElseThrow(() -> new IllegalStateException(
+                        "an application is assigned to " + employeeNumber + ", which the slice does not seed"));
+    }
+
     /** The groups the slice needs, derived from it rather than listed twice. */
     public static Set<String> groups() {
         Set<String> names = new LinkedHashSet<>();
