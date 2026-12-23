@@ -245,7 +245,7 @@ class TenantIsolationTests {
 
     /**
      * Creating an organization is an owner operation, as V001 and V002 say, and
-     * until V008 the grants did not agree with them: the default privileges gave
+     * until V010 the grants did not agree with them: the default privileges gave
      * the application role INSERT on every table, this one included.
      *
      * <p>What that bought an attacker who can run SQL as the application is not
