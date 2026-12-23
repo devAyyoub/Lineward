@@ -125,6 +125,8 @@ This part matters as much as the numbers, because it is what stops the stack dri
 >
 > And a new review trigger for this record's list: **dependency scanning flagging a managed version.** The original four were all about calendars or support, and none covered this.
 
+> **2026-12-24 update.** Spring Boot 4.1.2 manages Tomcat 11.0.27, the same version as our original override. Both resolve to a release affected by [GHSA-hjgg-fgrg-v37h](https://github.com/advisories/GHSA-hjgg-fgrg-v37h). The fix starts at 11.0.29. The parent now pins 11.0.30 for both applications. Remove the override once Boot manages 11.0.30 or later.
+
 **A concrete version is always pinned, never a moving tag.** Not `latest`, nor plain `postgres:18` where it can be more precise. A moving tag turns every `docker compose pull` into a silent version change, and it also breaks the reproducibility goal of section 2.2. This is the same **drift** problem as module M2, applied to the development environment: what you think you are running and what you are running diverge with nothing to warn you.
 
 > **Added on 2026-11-03: OpenLDAP 2.6.10, and a frozen image, which this record's own rule did not cover.**
