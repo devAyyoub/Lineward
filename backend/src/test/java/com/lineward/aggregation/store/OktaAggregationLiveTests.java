@@ -286,7 +286,7 @@ class OktaAggregationLiveTests {
 
     private AggregationReport aggregate() {
         Clock clock = Clock.fixed(NOW, ZoneOffset.UTC);
-        OktaConnector connector = new OktaConnector(readOnlyCredential());
+        OktaConnector connector = new OktaConnector(readOnlyCredential(), excludedLogins());
         return new ApplicationAggregation(
                         new JdbcEntitlementRegistry(jdbc),
                         new AccountWriter(jdbc, JsonMapper.builder().build()),
@@ -304,6 +304,25 @@ class OktaAggregationLiveTests {
     }
 
     /** The platform's own credential, which can read and cannot write. */
+    /**
+     * The accounts this organization holds that must not enter the database.
+     *
+     * <p>This test is the one path that actually writes an Okta organization
+     * into PostgreSQL, so leaving it out of the exclusion would make the
+     * setting decorative: the deployment would honour it and the run that
+     * proves the chain works would not. The same variable the application
+     * reads, so there is one place to maintain and one to get wrong.
+     *
+     * <p>Unset means exclude nobody, which is right for an organization that
+     * holds only seeded accounts.
+     */
+    private static List<String> excludedLogins() {
+        String configured = System.getenv("LINEWARD_OKTA_EXCLUDED_LOGINS");
+        return configured == null || configured.isBlank()
+                ? List.of()
+                : List.of(configured.split(","));
+    }
+
     private static OktaCredentials readOnlyCredential() {
         try {
             return OktaCredentials.fromPem(

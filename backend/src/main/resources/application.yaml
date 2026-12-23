@@ -154,6 +154,15 @@ lineward:
       #     # console. Not the RFC 7638 thumbprint of the key.
       #     key-id: ${LINEWARD_OKTA_KEY_ID:}
       #     private-key-file: ${LINEWARD_OKTA_PRIVATE_KEY_FILE:}
+      #     # Accounts the organization holds that Lineward must not read,
+      #     # matched on the login and ignoring case. Empty unless set.
+      #     #
+      #     # These are settings and not code because they are real people's
+      #     # corporate addresses: the demonstration organization belongs to an
+      #     # employer and holds a few real accounts beside the seeded ones, and
+      #     # a login written into a source file is a login published. Set it
+      #     # per deployment, comma separated.
+      #     excluded-logins: ${LINEWARD_OKTA_EXCLUDED_LOGINS:}
 
 server:
   port: 8080

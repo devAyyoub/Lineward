@@ -71,8 +71,13 @@ final class ConfiguredConnectors implements TargetSystemConnectors, AutoCloseabl
         }
         if (target.okta() != null) {
             ConnectorProperties.Okta settings = target.okta();
-            return new OktaConnector(OktaCredentials.fromPem(
-                    settings.orgUrl(), settings.clientId(), settings.keyId(), readKey(settings.privateKeyFile())));
+            return new OktaConnector(
+                    OktaCredentials.fromPem(
+                            settings.orgUrl(),
+                            settings.clientId(),
+                            settings.keyId(),
+                            readKey(settings.privateKeyFile())),
+                    settings.excludedLogins());
         }
         ConnectorProperties.Ldap settings = target.ldap();
         return new LdapConnector(new LdapCredentials(
