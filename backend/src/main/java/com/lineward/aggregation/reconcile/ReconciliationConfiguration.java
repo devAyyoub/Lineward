@@ -72,10 +72,11 @@ class ReconciliationConfiguration {
 
     /**
      * A development trigger, and nothing more, for the reason
-     * {@code AggregationConfiguration} gives about its own: the platform has no
-     * authentication layer, and an unauthenticated endpoint that lists every
-     * account in the organization nobody is accountable for is a worse thing to
-     * add than a flag somebody has to set on the command line.
+     * {@code AggregationConfiguration} gives about its own. Listing the accounts
+     * nobody is accountable for is no longer the worry: that is exactly what
+     * {@code FindingsController} serves, to a caller the realm issued a token
+     * for. What has no endpoint is <em>running</em> a pass, because who may
+     * start one is an authorization question Lineward does not answer yet.
      *
      * <p><b>Ordered last of the three, and the annotation is the whole of it.</b>
      * Spring runs {@code ApplicationRunner} beans in no particular order unless

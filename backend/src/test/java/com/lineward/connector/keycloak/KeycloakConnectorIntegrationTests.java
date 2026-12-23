@@ -82,6 +82,15 @@ class KeycloakConnectorIntegrationTests {
     private static final String ADMIN_PASSWORD = "integration-test-admin";
     private static final String AGGREGATOR_SECRET = "integration-test-aggregator";
 
+    /**
+     * The second client of the shipped realm, which this test never
+     * authenticates as and still has to supply. Keycloak substitutes every
+     * {@code ${...}} in the file at import time and refuses to start over one
+     * it cannot resolve, so a realm file that grows a variable makes every
+     * container that imports it need the variable too.
+     */
+    private static final String CONSOLE_SECRET = "integration-test-console";
+
     /** Relative to the backend module, which is where Maven puts the working directory. */
     private static final Path REALM_FILE = Path.of("../infra/keycloak/import/lineward-realm.json");
 
@@ -89,12 +98,14 @@ class KeycloakConnectorIntegrationTests {
     private static final int PEOPLE_IN_REALM = 8;
 
     /**
-     * One, and it is the connector's own: {@code lineward-aggregator} is the
-     * only client in the shipped realm with {@code serviceAccountsEnabled}.
-     * Counted against a running Keycloak 26.7.5 on 2026-11-04 rather than
-     * assumed: the realm also carries the six clients Keycloak creates itself
-     * ({@code account}, {@code account-console}, {@code admin-cli},
-     * {@code broker}, {@code realm-management},
+     * Two, and both are Lineward's own: {@code lineward-aggregator}, which reads
+     * this realm, and {@code lineward-console}, which calls Lineward's query
+     * API. They are the only clients in the shipped realm with
+     * {@code serviceAccountsEnabled}. Counted against a running Keycloak 26.7.5
+     * on 2026-11-04 rather than assumed, and raised from one on 2026-12-01 when
+     * KAN-16 added the second: the realm also carries the six clients Keycloak
+     * creates itself ({@code account}, {@code account-console},
+     * {@code admin-cli}, {@code broker}, {@code realm-management},
      * {@code security-admin-console}), and none of those has one.
      *
      * <p>That Lineward's own reader turns up in its own read is not a flaw to
@@ -103,7 +114,7 @@ class KeycloakConnectorIntegrationTests {
      * that hid it would be making an exception for the account most worth
      * seeing.
      */
-    private static final int SERVICE_ACCOUNTS_IN_REALM = 1;
+    private static final int SERVICE_ACCOUNTS_IN_REALM = 2;
 
     /** What a complete read returns, which is both passes and not just the user list. */
     private static final int ACCOUNTS_IN_REALM = PEOPLE_IN_REALM + SERVICE_ACCOUNTS_IN_REALM;
@@ -113,6 +124,7 @@ class KeycloakConnectorIntegrationTests {
             .withEnv("KC_BOOTSTRAP_ADMIN_USERNAME", ADMIN_USER)
             .withEnv("KC_BOOTSTRAP_ADMIN_PASSWORD", ADMIN_PASSWORD)
             .withEnv("LINEWARD_AGGREGATOR_SECRET", AGGREGATOR_SECRET)
+            .withEnv("LINEWARD_CONSOLE_SECRET", CONSOLE_SECRET)
             .withCopyFileToContainer(theShippedRealmFile(), "/opt/keycloak/data/import/lineward-realm.json")
             .withCommand("start-dev", "--import-realm")
             .withExposedPorts(8080)

@@ -8,6 +8,31 @@
   "duplicateEmailsAllowed": false,
   "editUsernameAllowed": false,
 
+  "clientScopes": [
+    {
+      "name": "lineward:read",
+      "description": "Reading the governance state through Lineward's query API. It grants no write of any kind, because there is nothing to write: the API of KAN-16 is read only.",
+      "protocol": "openid-connect",
+      "attributes": {
+        "include.in.token.scope": "true",
+        "display.on.consent.screen": "false"
+      },
+      "protocolMappers": [
+        {
+          "name": "lineward-api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "consentRequired": false,
+          "config": {
+            "included.custom.audience": "lineward-api",
+            "access.token.claim": "true",
+            "id.token.claim": "false"
+          }
+        }
+      ]
+    }
+  ],
+
   "clients": [
     {
       "clientId": "lineward-aggregator",
@@ -21,6 +46,21 @@
       "implicitFlowEnabled": false,
       "directAccessGrantsEnabled": false,
       "secret": "${LINEWARD_AGGREGATOR_SECRET}"
+    },
+    {
+      "clientId": "lineward-console",
+      "name": "Lineward console",
+      "description": "A caller of Lineward's query API, and the only client this realm issues a token for it to. It holds no realm-management role: just a credential that asks for a token addressed to lineward-api.",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": false,
+      "serviceAccountsEnabled": true,
+      "standardFlowEnabled": false,
+      "implicitFlowEnabled": false,
+      "directAccessGrantsEnabled": false,
+      "secret": "${LINEWARD_CONSOLE_SECRET}",
+      "defaultClientScopes": ["basic", "lineward:read"],
+      "optionalClientScopes": []
     }
   ],
 
@@ -32,6 +72,11 @@
       "clientRoles": {
         "realm-management": ["view-users", "view-clients"]
       }
+    },
+    {
+      "username": "service-account-lineward-console",
+      "enabled": true,
+      "serviceAccountClientId": "lineward-console"
     }
   ],
 

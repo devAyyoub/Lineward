@@ -15,6 +15,7 @@
  */
 package com.lineward.aggregation.reconcile;
 
+import com.lineward.aggregation.FindingState;
 import com.lineward.aggregation.FindingType;
 import com.lineward.aggregation.ReconciliationReport.Tally;
 import java.time.OffsetDateTime;
@@ -52,7 +53,7 @@ import org.springframework.jdbc.core.simple.JdbcClient;
  */
 final class FindingLedger {
 
-    private static final String OPEN = "OPEN";
+    private static final String OPEN = FindingState.OPEN.name();
 
     /**
      * How a finding is closed when its condition stops holding.
@@ -78,7 +79,7 @@ final class FindingLedger {
      * who accepted it, one row at a time, and the list would fill with exactly
      * the problems somebody has already answered for.
      */
-    private static final String ACCEPTED_EXCEPTION = "ACCEPTED_EXCEPTION";
+    private static final String ACCEPTED_EXCEPTION = FindingState.ACCEPTED_EXCEPTION.name();
 
     private final JdbcClient jdbc;
 

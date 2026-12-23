@@ -84,6 +84,13 @@ services:
       # and holds no secret. The default is a local-only value, like the admin
       # password above.
       LINEWARD_AGGREGATOR_SECRET: ${LINEWARD_AGGREGATOR_SECRET:-aggregator_local}
+      # The secret of the client that CALLS Lineward's query API, which is a
+      # different client from the one above and deliberately so: the aggregator
+      # reads this realm and must never be able to read Lineward, and the
+      # console reads Lineward and holds no permission in this realm. One
+      # credential that could do both would make either half of that true by
+      # accident.
+      LINEWARD_CONSOLE_SECRET: ${LINEWARD_CONSOLE_SECRET:-console_local}
     ports:
       # 8080 inside the container, 8081 outside: the backend keeps 8080.
       - "127.0.0.1:${KEYCLOAK_PORT:-8081}:8080"
